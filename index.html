@@ -105,7 +105,6 @@
       align-items: center;
       gap: 0.35em;
       padding: 0.3em 0.85em;
-      border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
@@ -289,7 +288,6 @@
       z-index: 20;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 999px;
       color: var(--muted);
       font-size: 0.75rem;
       padding: 0.25em 0.7em;
@@ -360,12 +358,14 @@
       transition: color 0.2s ease, opacity 0.2s ease;
     }
 
-    .enter-no-audio:hover {
+    .enter-no-audio:hover,
+    .enter-no-audio.zone {
       color: var(--accent);
       opacity: 1;
     }
 
-    #enter-overlay:has(.enter-no-audio:hover) .enter-text {
+    #enter-overlay:has(.enter-no-audio:hover) .enter-text,
+    #enter-overlay:has(.enter-no-audio.zone) .enter-text {
       color: var(--muted);
     }
 
@@ -670,27 +670,44 @@
 
   const enterOverlay = document.getElementById('enter-overlay');
 
-  // Triggered when clicking ANYWHERE on the overlay screen
-  enterOverlay.addEventListener('click', () => {
-    enterOverlay.classList.add('hidden'); // Fade out the screen
-    document.querySelector('.card').classList.add('visible');
-    if (!rainStarted && !rainMuted) {
-      rainStarted = true;
+  const enterNoAudioBtn = document.getElementById('enter-no-audio');
+
+  function inNoAudioZone(clientY) {
+    return clientY >= enterNoAudioBtn.getBoundingClientRect().top;
+  }
+
+  function enterSite(noAudio) {
+    if (noAudio) {
+      rainMuted = true;
+      rainAudio.muted = true;
+      muteBtn.textContent = '♪ muted';
+    }
+    rainStarted = true; // Prevent later autoplay attempts
+    if (rainMuted) {
+      rainAudio.pause();
+    } else {
       rainAudio.play().catch((err) => console.log("Audio play blocked:", err));
     }
+    enterOverlay.classList.add('hidden'); // Fade out the screen
+    document.querySelector('.card').classList.add('visible');
+  }
+
+  enterOverlay.addEventListener('mousemove', (e) => {
+    enterNoAudioBtn.classList.toggle('zone', inNoAudioZone(e.clientY));
+  });
+  enterOverlay.addEventListener('mouseleave', () => {
+    enterNoAudioBtn.classList.remove('zone');
+  });
+
+  // Triggered when clicking ANYWHERE on the overlay screen
+  enterOverlay.addEventListener('click', (e) => {
+    enterSite(inNoAudioZone(e.clientY));
   });
 
   // "Enter without audio" — mutes rain sound before entering
-  const enterNoAudioBtn = document.getElementById('enter-no-audio');
   enterNoAudioBtn.addEventListener('click', (e) => {
     e.stopPropagation(); // Don't also trigger the overlay's own click handler
-    rainMuted = true;
-    rainStarted = true; // Prevent later autoplay attempts
-    rainAudio.pause();
-    rainAudio.muted = true;
-    muteBtn.textContent = '♪ muted';
-    enterOverlay.classList.add('hidden');
-    document.querySelector('.card').classList.add('visible');
+    enterSite(true);
   });
 
   // Backup fallback: global listener just in case
